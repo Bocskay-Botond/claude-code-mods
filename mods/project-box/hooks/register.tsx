@@ -40,7 +40,9 @@ const openCat = atom({ plugin: 'project-box', key: 'openCat' } as const, '')
 const openProject = atom({ plugin: 'project-box', key: 'openProject' } as const, '')
 const categories = atom({ plugin: 'project-box', key: 'categories' } as const, DEMO)
 // published so neighbours (pixel-buddy) lay out around the card instead of guessing
-const layout = atom({ plugin: 'project-box', key: 'layout' } as const, { narrow: narrowOf(DEMO), wide: WIDE, stack: narrowOf(DEMO) + STACK_GAP } as Layout)
+// starts empty so the write in session.start is a real change readers see
+// (a write equal to the initial value never reaches another plugin)
+const layout = atom({ plugin: 'project-box', key: 'layout' } as const, { narrow: 0, wide: 0, stack: 0 } as Layout)
 // pixel-buddy's football now and then misses and hits this card (read only):
 // it shakes, falls apart, then comes back row by row
 const bump = atom({ plugin: 'pixel-buddy', key: 'bump' } as const, { phase: 'none', step: 0 } as Bump)

@@ -36,11 +36,16 @@ All four running together: the status bar, pixel-buddy, project-box and the Tris
 
 | Mod | What it does | Commands |
 |---|---|---|
-| 🐾 **[pixel-buddy](mods/pixel-buddy)** | A 12×4 pixel Claude critter above the prompt. It types on a tiny laptop while you type, patrols while Claude works, celebrates when a turn finishes, plays when you're idle (football with a goal, dancing, jump rope, butterflies, bubbles, reading a book), reacts to greetings, thanks, commits, pushes and tool-call combos, and falls asleep after 3 minutes. Now and then a shot misses and knocks project-box apart, and the box rebuilds itself. | `/buddy` `/pet` |
+| 🐾 **[pixel-buddy](mods/pixel-buddy)** | A 12×4 pixel Claude critter above the prompt. It types on a tiny laptop while you type, patrols while Claude works, celebrates when a turn finishes, plays when you're idle (football with a goal, dancing, jump rope, butterflies, bubbles, reading a book), reacts to greetings, thanks, commits, pushes and tool-call combos, shows how much of your 5-hour budget is left, and falls asleep after 3 minutes. Now and then a shot misses and knocks project-box apart, and the box rebuilds itself. | `/buddy` `/pet` |
 | 🛠️ **[tristens-tools](mods/tristens-tools)** | A tools menu and status line: **model & effort picker**, **Clean View** (hides tool noise and shows a simple checklist), **Prompt Upgrade**, **Agent Dock** (split each request across 1–100 helper agents and watch them live), and a **Roadtrip** racing minigame. | `/tools` `/dock` `/roadtrip` |
 | 📁 **[project-box](mods/project-box)** | A folder-tree card beside the status bar listing your projects by category. Click a category, then a project, to see its note and path. pixel-buddy walks over and "types the `cd`" for you. On a narrow terminal it folds into one row of category buttons. | `/projects` |
 | 📊 **[statusbar](mods/statusbar)** | A minimal one-line status bar: working/idle, tool count, last tool, last turn duration, turns. The simplest real mod in the repo, so read this one first. | — |
 | 👋 **[hello-mod](examples/hello-mod)** | The tutorial example: a slash command, a toast and a band in about 35 lines. | `/hello` |
+
+### What's new in 1.2
+
+- **pixel-buddy shows your 5-hour budget:** past 75% a battery appears in the corner of its stage (`▰▰▱ 20%`), past 90% it turns red and blinks and the critter sweats. When the budget runs out the critter goes grey and slumps like a flat battery, with a countdown to the reset (`⧗1:23`). When the window resets it jumps up: "recharged!". Try it with `/buddy limit`.
+- **Fix:** pixel-buddy no longer paints over project-box's left border. The box's published width now reaches the buddy, and the buddy assumes the widest card until it does.
 
 ### What's new in 1.1
 

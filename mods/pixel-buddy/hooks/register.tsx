@@ -15,9 +15,9 @@ const bump = atom({ plugin: 'pixel-buddy', key: 'bump' } as const, { phase: 'non
 const projCat = atom({ plugin: 'project-box', key: 'openCat' } as const, '')
 const projPick = atom({ plugin: 'project-box', key: 'openProject' } as const, '')
 const projHidden = atom({ plugin: 'project-box', key: 'isHidden' } as const, false)
-// its card widths (closed / open cap), as project-box publishes them; the
-// fallback is for a project-box too old to publish them
-const projLayout = atom({ plugin: 'project-box', key: 'layout' } as const, { narrow: 24, wide: 46, stack: 0 })
+// its card widths (closed / open cap, stack threshold), as project-box
+// publishes them; zeros until it has (see the render for the fallback)
+const projLayout = atom({ plugin: 'project-box', key: 'layout' } as const, { narrow: 0, wide: 0, stack: 0 })
 type ProjEvent = 'open' | 'close' | 'pick' | 'hide' | 'show'
 const PROJ_LEN: Record<ProjEvent, number> = { open: 3800, close: 2500, pick: 5500, hide: 2500, show: 3200 }
 
@@ -45,12 +45,15 @@ const CAP = 0x4a6fd1
 const POMPOM = 0xf2f2f2
 const SWEAT = 0x9fd3ff
 const RED = 0xe0605e
+const YELLOW = 0xf2d14b
+// out of the 5-hour budget: the critter goes dull, like a flat battery
+const DRAINED = 0x8f7f79
 const NONE = 0x01000000
 
 // Short one-off reactions layered over whatever the critter is doing.
-type Emote = 'hello' | 'thanks' | 'night' | 'oops' | 'commit' | 'push' | 'combo' | 'sneeze' | 'hiccup' | 'love'
+type Emote = 'hello' | 'thanks' | 'night' | 'oops' | 'commit' | 'push' | 'combo' | 'sneeze' | 'hiccup' | 'love' | 'drained' | 'charged'
 const EMOTE_LEN: Record<Emote, number> = {
-  hello: 2500, thanks: 3000, night: 2500, oops: 1400, commit: 2400, push: 2200, combo: 1600, sneeze: 1400, hiccup: 900, love: 3500,
+  hello: 2500, thanks: 3000, night: 2500, oops: 1400, commit: 2400, push: 2200, combo: 1600, sneeze: 1400, hiccup: 900, love: 3500, drained: 2200, charged: 3200,
 }
 const COMBOS = [10, 25, 50, 100]
 const hourOf = (now: number) => new Date(now).getHours()
@@ -79,7 +82,7 @@ const PLAYS = ['football', 'dance', 'rope', 'butterfly', 'read', 'bubbles', 'vis
 
 type Eyes = 'center' | 'left' | 'right' | 'closed'
 type Arms = 'down' | 'up' | 'waveL' | 'waveR' | 'tapL' | 'tapR' | 'hold'
-type Pose = { eyes: Eyes; arms: Arms; legs: 0 | 1; squash: boolean; cap?: boolean; blush?: boolean }
+type Pose = { eyes: Eyes; arms: Arms; legs: 0 | 1; squash: boolean; cap?: boolean; blush?: boolean; body?: number }
 // isOver: drawn over pixels too (text that must stay whole, like a tool name)
 type Label = { x: number; row: number; text: string; color: number; isOver?: boolean }
 type Dot = { x: number; y: number; color: number }
@@ -130,6 +133,36 @@ const s = {
   pets: 0,
   seed: 0,
   helloAt: 0,
+  // the 5-hour rate-limit window: percent used (-1 = no reading yet), when it
+  // resets (epoch ms, 0 = unknown), and whether the budget ran out
+  five: -1,
+  fiveReset: 0,
+  isLimited: false,
+}
+
+// A reading of the 5-hour window (session.start, session.measure): past 100%
+// the budget is gone; a later reading under it means it came back.
+const readFive = (limits: { kind: string; percentUsed: number; resetsAt?: string }[], now: number) => {
+  const w = limits.find(l => l.kind === 'five_hour')
+  if (w === undefined) return
+  s.five = w.percentUsed
+  const at = w.resetsAt === undefined ? NaN : Date.parse(w.resetsAt)
+  if (!Number.isNaN(at)) s.fiveReset = at
+  if (w.percentUsed >= 100 && !s.isLimited) {
+    s.isLimited = true
+    s.emote = { kind: 'drained', at: now, arg: '' }
+  } else if (w.percentUsed < 100 && s.isLimited) {
+    recharge(now)
+  }
+}
+const recharge = (now: number) => {
+  s.isLimited = false
+  s.emote = { kind: 'charged', at: now, arg: '' }
+}
+const untilReset = (now: number) => {
+  if (s.fiveReset <= now) return ''
+  const m = Math.ceil((s.fiveReset - now) / 60000)
+  return m >= 60 ? `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}` : `${m}m`
 }
 
 // ---- pixels ----
@@ -171,8 +204,9 @@ const drawLaptop = (px: Uint32Array, pw: number, ox: number, oy: number, lid: nu
 
 const drawCritter = (px: Uint32Array, pw: number, ox: number, oy: number, p: Pose) => {
   const put = putter(px, pw, ox, oy)
+  const C = p.body ?? ORANGE
   const top = p.squash ? 1 : 0
-  for (let y = top; y <= 2; y++) for (let x = 2; x <= 9; x++) put(x, y, ORANGE)
+  for (let y = top; y <= 2; y++) for (let x = 2; x <= 9; x++) put(x, y, C)
   const [left, right] = {
     down: [1, 1], up: [0, 0], waveL: [0, 1], waveR: [1, 0], tapL: [1, 2], tapR: [1, 1], hold: [2, 2],
   }[p.arms] as [number, number]
@@ -180,12 +214,12 @@ const drawCritter = (px: Uint32Array, pw: number, ox: number, oy: number, p: Pos
   // so it never lines up with the top of the head
   const arm = (inner: number, outer: number, y: number) => {
     if (y === 0) {
-      put(inner, top, ORANGE)
-      put(outer, top - 1, ORANGE)
+      put(inner, top, C)
+      put(outer, top - 1, C)
     } else {
       const ay = Math.min(2, y + top)
-      put(inner, ay, ORANGE)
-      put(outer, ay, ORANGE)
+      put(inner, ay, C)
+      put(outer, ay, C)
     }
   }
   arm(1, 0, left)
@@ -195,7 +229,7 @@ const drawCritter = (px: Uint32Array, pw: number, ox: number, oy: number, p: Pos
     put(l, 1, EYE)
     put(r, 1, EYE)
   }
-  for (const lx of p.legs === 0 ? [2, 4, 7, 9] : [3, 5, 6, 8]) put(lx, 3, ORANGE)
+  for (const lx of p.legs === 0 ? [2, 4, 7, 9] : [3, 5, 6, 8]) put(lx, 3, C)
   if (p.blush && p.eyes === 'closed') {
     put(2, 1, PINK)
     put(9, 1, PINK)
@@ -248,6 +282,7 @@ const modeAt = (now: number) => {
   if (now - s.doneAt < 2500) return 'done' as const
   if (s.isWorking) return s.tools === 0 ? ('think' as const) : ('work' as const)
   if (now - s.lastKey < 1900) return 'type' as const
+  if (s.isLimited) return 'limit' as const
   if (s.trip.at !== s.projAt ? now - s.projAt < 5000 : now < s.projUntil) return 'proj' as const
   if (now - s.lastActive > SLEEP_MS) return 'sleep' as const
   if (now - s.lastActive > SLEEP_MS - 5000) return 'yawn' as const
@@ -292,7 +327,23 @@ const frame = (now: number) => {
     return true
   }
 
-  if (mode === 'yawn') {
+  if (s.isLimited && s.fiveReset > 0 && now >= s.fiveReset) {
+    s.five = 0
+    recharge(now)
+  }
+
+  if (mode === 'limit') {
+    // out of the 5-hour budget: slumped, dull, a flat battery over its head
+    // and the time until the window resets
+    pose.squash = true
+    pose.eyes = Math.floor(now / 3000) % 4 === 0 ? 'center' : 'closed'
+    pose.body = DRAINED
+    const blink = Math.floor(now / 500) % 2 === 0
+    labels.push({ x: right(), row: 1, text: blink ? '▱▱▱' : '   ', color: RED })
+    const left = untilReset(now)
+    if (left !== '') labels.push({ x: right(), row: 2, text: `⧗${left}`, color: DIM })
+    if (now % 8000 < 1500) labels.push({ x: Math.max(0, cx() - 1), row: 0, text: 'out of juice…', color: DIM })
+  } else if (mode === 'yawn') {
     // a big stretch and a yawn just before dozing off
     const t = now - s.lastActive - (SLEEP_MS - 5000)
     pose.arms = t < 2500 ? 'up' : 'down'
@@ -666,6 +717,18 @@ const frame = (now: number) => {
         shift = et < 700 ? -1 : 0
         labels.push({ x: right(), row: 1, text: 'achoo!', color: GOLD })
       }
+    } else if (em.kind === 'drained') {
+      // the budget just ran out: a shiver, then it sags
+      shift = et < 900 && Math.floor(now / 70) % 2 === 0 ? 1 : 0
+      pose.eyes = 'closed'
+      pose.body = Math.floor(now / 150) % 2 === 0 ? DRAINED : ORANGE
+      labels.push({ x: right(), row: 1, text: 'uh-oh…', color: RED })
+    } else if (em.kind === 'charged') {
+      // the window reset: a jolt and a happy jump
+      pose.arms = 'up'
+      lift = hop
+      labels.push({ x: Math.max(0, cx() - 1), row: 0, text: '↯', color: YELLOW, isOver: true })
+      labels.push({ x: Math.min(w - 10, right() + 1), row: 1, text: 'recharged!', color: GREEN })
     } else {
       lift = et < 200 ? 1 : 0
       pose.eyes = 'center'
@@ -687,6 +750,17 @@ const frame = (now: number) => {
     pose.arms = 'up'
   }
 
+  if (!s.isLimited && s.five >= 75) {
+    // running low on the 5-hour budget: a battery in the corner, red and
+    // blinking past 90%, and at that point the odd sweat drop
+    const left = Math.max(0, 100 - s.five)
+    const bars = left > 17 ? '▰▰▱' : left > 5 ? '▰▱▱' : '▱▱▱'
+    const isLow = s.five >= 90
+    const gauge = `${bars} ${Math.round(left)}%`
+    if (!isLow || Math.floor(now / 700) % 3 !== 0) labels.push({ x: Math.max(0, w - gauge.length), row: 0, text: gauge, color: isLow ? RED : YELLOW })
+    if (isLow && mode !== 'sleep' && now % 5000 < 1100) dots.push({ x: ox + 11, y: PH - SPRITE_H + Math.floor(((now % 5000) / 1100) * 3), color: SWEAT })
+  }
+
   s.x = Math.max(0, Math.min(maxX, s.x))
   drawCritter(px, pw, Math.round(s.x) + shift, PH - SPRITE_H - lift, pose)
   for (const d of dots) if (d.x >= 0 && d.x < pw && d.y >= 0 && d.y < PH) px[d.y * pw + d.x] = d.color
@@ -706,12 +780,14 @@ const touch = () => {
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
-    await $.command.register({ name: 'buddy', description: 'Show or hide the Claude buddy above the prompt' })
+    await $.command.register({ name: 'buddy', description: 'Show or hide the Claude buddy · /buddy limit previews the out-of-budget look' })
     await $.command.register({ name: 'pet', description: 'Pet the Claude buddy' })
     s.now = await $.clock.now()
     s.lastActive = s.now
     s.helloAt = s.now
     s.seed = Math.floor(Math.random() * PLAYS.length)
+    const u = await $.session.usage().catch(() => undefined)
+    if (u !== undefined) readFive(u.rateLimits, s.now)
 
     $.clock.every(FRAME_MS, async () => {
       s.now = await $.clock.now()
@@ -730,7 +806,19 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('command.run', { command: 'buddy' }, async $ => {
+  on('command.run', { command: 'buddy' }, async ($, e) => {
+    if (e.args.trim() === 'limit') {
+      // a preview of running out of the 5-hour budget: drained for 12 s, then recharged
+      const real = { five: s.five, fiveReset: s.fiveReset }
+      s.isLimited = true
+      s.emote = { kind: 'drained', at: s.now, arg: '' }
+      s.fiveReset = s.now + 12_000
+      $.clock.after(13_000, () => {
+        s.five = real.five
+        s.fiveReset = real.fiveReset
+      })
+      return { text: 'Preview: the buddy runs out of the 5-hour budget, and recharges in 12 s.' }
+    }
     const shown = await update($, isShown, v => !v)
     return { text: shown ? 'Claude buddy is back.' : 'Claude buddy hidden. /buddy brings it back.' }
   })
@@ -782,9 +870,25 @@ export const register: Register = on => {
     }
     return result
   })
+  on('session.measure', async ($, e, next) => {
+    if (e.changed.includes('rateLimits')) readFive(e.rateLimits, s.now)
+    return next(e)
+  })
+
   on('turn.complete', async ($, e, next) => {
-    s.doneAt = touch()
     s.isWorking = false
+    if (e.reason === 'error' && s.five >= 90) {
+      // an API error this close to the 5-hour cap: the budget ran out
+      touch()
+      if (!s.isLimited) {
+        s.isLimited = true
+        s.emote = { kind: 'drained', at: s.now, arg: '' }
+      }
+      return next(e)
+    }
+    // an answer came through, so the budget is there (the error was something else)
+    if (e.reason === 'answer' && s.isLimited && s.five < 100) recharge(s.now)
+    s.doneAt = touch()
     if (s.sleepAfterTurn) {
       // said good night: celebrate the answer, yawn, then sleep
       s.sleepAfterTurn = false
@@ -800,7 +904,11 @@ export const register: Register = on => {
     s.requestId = e.requestId
     // follow the project box: react to what changed since the last draw, and
     // stretch the stage up to the box's left edge so the critter can reach it
-    const [cat, pick, hidden, { narrow, wide, stack }] = await Promise.all([read($, projCat), read($, projPick), read($, projHidden), read($, projLayout)])
+    const [cat, pick, hidden, published] = await Promise.all([read($, projCat), read($, projPick), read($, projHidden), read($, projLayout)])
+    // a box that has not published its layout yet: assume its widest closed card
+    const narrow = published.narrow > 0 ? published.narrow : 30
+    const wide = published.wide > 0 ? published.wide : 46
+    const stack = published.stack
     const cols = e.props.bodyColumns
     // a half-screen window or a phone over SSH: the box stacks above the band
     // (project-box), and the critter takes a row of its own above the rest
