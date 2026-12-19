@@ -89,7 +89,7 @@ export const register: Register = on => {
   })
 
   // The card sits inside the band, to the right of the status rows.
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
     const below = await next(e)
     if (e.props.hasSurvey || (await read($, isHidden))) return below
 

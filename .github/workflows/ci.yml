@@ -1,0 +1,28 @@
+name: CI
+on: [push, pull_request]
+jobs:
+  mods:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: JSON files parse
+        run: |
+          for f in .claude-plugin/marketplace.json mods/*/.claude-plugin/plugin.json mods/*/hooks/hooks.json examples/*/.claude-plugin/plugin.json examples/*/hooks/hooks.json; do
+            node -e "JSON.parse(require('fs').readFileSync('$f','utf8'))" || { echo "bad JSON: $f"; exit 1; }
+          done
+      - name: Marketplace lists every mod
+        run: |
+          for d in mods/* examples/*; do
+            n=$(basename "$d"); grep -q "\"$n\"" .claude-plugin/marketplace.json || { echo "missing in marketplace: $n"; exit 1; }
+          done
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate and test every mod
+        run: |
+          for d in mods/* examples/*; do
+            echo "== $d"
+            claude plugin validate "$d"
+            claude plugin test "$d"
+          done

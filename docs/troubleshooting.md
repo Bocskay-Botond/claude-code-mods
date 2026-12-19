@@ -54,3 +54,7 @@ Mods are ES modules with no Node and no DOM. Use static `import` for your own fi
 
 **The API changed after an update**
 Mods are early access. Regenerate the types (they're rewritten on every load), run `claude plugin validate`, and fix what it reports. PRs updating the mods here are very welcome.
+
+## pixel-buddy / project-box show up stacked or in the wrong place
+
+On Claude Code 2.1.346 and newer every plugin's `AbovePrompt` is its own stacked row. pixel-buddy 1.3.0+ and project-box 1.2.0+ hook `AbovePromptList` instead, which wraps the whole band. Update them with `/plugin update` (or reinstall) and run `/reload-plugins`. If you wrote your own mod that must sit beside other mods, hook `AbovePromptList` the same way.

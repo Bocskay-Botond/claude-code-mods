@@ -10,7 +10,7 @@ Claude Code now has **mods**: plugins made of TypeScript function hooks that can
 [![TypeScript](https://img.shields.io/badge/TypeScript-mods-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](docs/writing-your-own-mod.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2fd27a?style=for-the-badge)](LICENSE)
 
-> ⚠️ **Mods are early access.** The function-hooks API can change between Claude Code releases. Everything here was built and tested on **Claude Code 2.1.294**.
+> ⚠️ **Mods are early access.** The function-hooks API can change between Claude Code releases. Built on Claude Code 2.1.294 and re-tested on **2.1.346** (see the [changelog](CHANGELOG.md)). pixel-buddy and project-box need 2.1.346 or newer for the side-by-side layout.
 
 ---
 
@@ -42,6 +42,10 @@ All four running together: the status bar, pixel-buddy, project-box and the Tris
 | 📊 **[statusbar](mods/statusbar)** | A minimal one-line status bar: working/idle, tool count, last tool, last turn duration, turns. The simplest real mod in the repo, so read this one first. | — |
 | 👋 **[hello-mod](examples/hello-mod)** | The tutorial example: a slash command, a toast and a band in about 35 lines. | `/hello` |
 
+### What's new in 1.3
+
+- **Claude Code 2.1.346+:** pixel-buddy 1.3.0 and project-box 1.2.0 hook `AbovePromptList`, so they sit next to the status rows again after the band change. CI now validates and tests every mod. Per-mod READMEs and a [CHANGELOG](CHANGELOG.md) were added.
+
 ### What's new in 1.2
 
 - **pixel-buddy shows your 5-hour budget:** past 75% a battery appears in the corner of its stage (`▰▰▱ 20%`), past 90% it turns red and blinks and the critter sweats. When the budget runs out the critter goes grey and slumps like a flat battery, with a countdown to the reset (`⧗1:23`). When the window resets it jumps up: "recharged!". Try it with `/buddy limit`.
@@ -69,12 +73,14 @@ claude-code-mods/
 ├── .claude-plugin/
 │   └── marketplace.json      # makes this repo a plugin marketplace
 ├── mods/
-│   ├── pixel-buddy/          # 🐾 the critter
+│   ├── pixel-buddy/          # 🐾 the critter (each mod has its own README)
 │   ├── tristens-tools/       # 🛠️ tools menu, Agent Dock, Roadtrip
 │   ├── project-box/          # 📁 project launcher card
 │   └── statusbar/            # 📊 one-line status bar
 ├── examples/
 │   └── hello-mod/            # 👋 your first mod, fully commented
+├── .github/workflows/ci.yml  # validate + test every mod
+├── CHANGELOG.md
 ├── quick-start/              # ⚡ 5-minute setup
 ├── docs/
 │   ├── installation.md       # every way to install & manage mods

@@ -897,7 +897,7 @@ export const register: Register = on => {
     return next(e)
   })
 
-  on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
+  on('ui.render', { component: 'AbovePromptList' }, async ($, e, next) => {
     if (e.surface !== 'terminal' || e.props.hasSurvey || !(await read($, isShown))) return next(e)
     const below = await next(e)
     const { Box, Raster } = $.ui.resolve(e)
