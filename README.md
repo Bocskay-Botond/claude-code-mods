@@ -10,7 +10,7 @@ Claude Code now has **mods**: plugins made of TypeScript function hooks that can
 [![TypeScript](https://img.shields.io/badge/TypeScript-mods-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](docs/writing-your-own-mod.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2fd27a?style=for-the-badge)](LICENSE)
 
-> ⚠️ **Mods are early access.** The function-hooks API can change between Claude Code releases. Built on Claude Code 2.1.294 and re-tested on **2.1.346** (see the [changelog](CHANGELOG.md)). pixel-buddy and project-box need 2.1.346 or newer for the side-by-side layout.
+> ⚠️ **Mods are early access.** The function-hooks API can change between Claude Code releases. Built on Claude Code 2.1.294 and re-tested on **2.1.358** (see the [changelog](CHANGELOG.md)). pixel-buddy and project-box need 2.1.346 or newer for the side-by-side layout.
 
 ---
 
@@ -41,6 +41,11 @@ All four running together: the status bar, pixel-buddy, project-box and the Tris
 | 📁 **[project-box](mods/project-box)** | A folder-tree card beside the status bar listing your projects by category. Click a category, then a project, to see its note and path. pixel-buddy walks over and "types the `cd`" for you. On a narrow terminal it folds into one row of category buttons. | `/projects` |
 | 📊 **[statusbar](mods/statusbar)** | A minimal one-line status bar: working/idle, tool count, last tool, last turn duration, turns. The simplest real mod in the repo, so read this one first. | — |
 | 👋 **[hello-mod](examples/hello-mod)** | The tutorial example: a slash command, a toast and a band in about 35 lines. | `/hello` |
+
+### What's new in 1.4
+
+- **tristens-tools has the current models:** Opus 5.6, Sonnet 5.6 and Fable 5.2, with Opus 5.5 and Sonnet 5.5 still one click away.
+- **Fix:** tristens-tools no longer switches your session to an older model version at startup, so `/model` works until you pick a model in the `/tools` panel.
 
 ### What's new in 1.3
 

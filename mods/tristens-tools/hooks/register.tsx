@@ -24,9 +24,11 @@ const game = atom({ plugin: 'tristens-tools', key: 'game' } as const, FRESH)
 
 const MODELS: Record<string, { id: string; label: string }> = {
   haiku: { id: 'claude-haiku-5-5', label: 'Haiku 5.5' },
-  sonnet: { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
-  opus: { id: 'claude-opus-5-5', label: 'Opus 5.5' },
-  fable: { id: 'claude-fable-5-1', label: 'Fable 5.1' },
+  sonnet: { id: 'claude-sonnet-5-6', label: 'Sonnet 5.6' },
+  sonnet55: { id: 'claude-sonnet-5-5', label: 'Sonnet 5.5' },
+  opus: { id: 'claude-opus-5-6', label: 'Opus 5.6' },
+  opus55: { id: 'claude-opus-5-5', label: 'Opus 5.5' },
+  fable: { id: 'claude-fable-5-2', label: 'Fable 5.2' },
 }
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const
 const EFFORT_LABEL: Record<string, string> = { low: 'Low', medium: 'Medium', high: 'High', xhigh: 'XHigh', max: 'Max' }
@@ -38,12 +40,15 @@ const LANES = 3
 // the turn.step rewrite below still forces it if the engine refuses.
 const pickModel = async ($: EngineInterface, k: string) => {
   await update($, model, () => k)
-  const r = await $.config.set({ key: 'model', value: k }).catch(() => ({ deny: 'failed' }))
+  const value = k.endsWith('55') ? MODELS[k]?.id ?? k : k
+  const r = await $.config.set({ key: 'model', value }).catch(() => ({ deny: 'failed' }))
   $.ui.toast('deny' in r && r.deny !== undefined ? `Model: ${MODELS[k]?.label} (this session's requests only)` : `Model: ${MODELS[k]?.label}`)
 }
 
 const spaced = (s: string) => s.toUpperCase().split(' ').map(w => w.split('').join(' ')).join('   ')
-const family = (id: string) => Object.keys(MODELS).find(k => id.includes(k)) ?? ''
+const family = (id: string) =>
+  Object.keys(MODELS).find(k => id.startsWith(MODELS[k]?.id ?? k)) ?? Object.keys(MODELS).find(k => id.includes(k)) ?? ''
+const shortName = (k: string) => (k.endsWith('55') ? MODELS[k]?.label : MODELS[k]?.label.split(' ')[0]) ?? k
 const bar = (frac: number, cells: number) => {
   const n = Math.max(0, Math.min(cells, Math.round(frac * cells)))
   return '▰'.repeat(n) + '▱'.repeat(cells - n)
@@ -91,8 +96,9 @@ export const register: Register = on => {
     const keptUpgrade = await $.store.get('isUpgrade')
     if (typeof keptUpgrade === 'boolean' && (await read($, isUpgrade)) !== keptUpgrade) await update($, isUpgrade, () => keptUpgrade)
 
-    const fam = family(await $.session.model())
-    if (fam !== '' && (await read($, model)) === 'default') await update($, model, () => fam)
+    // shown until the first request; not an override, so /model and newer versions keep working
+    const current = await $.session.model()
+    if ((await read($, seen)).model === '') await update($, seen, x => ({ ...x, model: current }))
 
     $.clock.every(250, async () => {
       const g = await read($, game)
@@ -203,7 +209,8 @@ ${brief}
   // ---- control panel: model / effort override, helper agents' model ----
   on('turn.step', async function* ($, e, next) {
     const [m, f, hp, s] = await Promise.all([read($, model), read($, effort), read($, helper), read($, seen)])
-    const wanted = e.agentId !== undefined && hp === 'haiku' ? 'haiku' : m
+    // subagents keep the model they were spawned with unless the helper is set to Fast & Cheap
+    const wanted = e.agentId !== undefined ? (hp === 'haiku' ? 'haiku' : '') : m
     const changed = { ...e }
     if (MODELS[wanted] !== undefined) changed.model = MODELS[wanted].id
     if (e.agentId === undefined && (EFFORTS as readonly string[]).includes(f)) changed.effort = f as (typeof EFFORTS)[number]
@@ -275,7 +282,7 @@ ${brief}
     // least useful pieces first, so the line never wraps into a mess
     const cols = e.props.bodyColumns
     const tier = cols >= 112 ? 'full' : cols >= 80 ? 'mid' : 'small'
-    const shortModel = tier === 'small' ? modelLabel.split(' ')[0] : modelLabel
+    const shortModel = tier === 'small' ? shortName(fam) || 'Claude' : modelLabel
     const shortEff = tier === 'small' && eff === 'medium' ? 'med' : eff
 
     return (
@@ -343,7 +350,7 @@ ${brief}
     const isWide = e.props.bodyColumns >= 64
     const fam = ov !== 'default' ? ov : family(s.model)
     const eff = ef !== 'default' ? ef : s.effort || 'medium'
-    const modelName = (k: string) => (isWide ? MODELS[k]?.label : MODELS[k]?.label.split(' ')[0]) ?? k
+    const modelName = (k: string) => (isWide ? MODELS[k]?.label ?? k : shortName(k))
     const effortName = (k: string) => (isWide || k !== 'medium' ? EFFORT_LABEL[k] : 'Med') ?? k
     const toggle = (key: string, isOn: boolean, flip: () => unknown) => (
       <Button key={key} label={isOn ? '● On' : '○ Off'} variant={isOn ? 'primary' : 'secondary'} onPress={flip} />
